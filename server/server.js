@@ -1,0 +1,197 @@
+const express = require("express");
+const cors = require("cors");
+const fs = require("fs");
+const path = require("path");
+const hre = require("hardhat");
+
+const app = express();
+const PORT = 8080;
+
+app.use(cors());
+app.use(express.json());
+app.use(express.static(path.join(__dirname, "public")));
+
+const dbPath = path.join(__dirname, "db.json");
+const deploymentsPath = path.join(__dirname, "..", "deployments", "localhost.json");
+
+function readDB() {
+  if (!fs.existsSync(dbPath)) {
+    return { nfts: [] };
+  }
+
+  return JSON.parse(fs.readFileSync(dbPath, "utf8"));
+}
+
+function writeDB(data) {
+  fs.writeFileSync(dbPath, JSON.stringify(data, null, 2));
+}
+
+function getDeployments() {
+  if (!fs.existsSync(deploymentsPath)) {
+    throw new Error("deployments/localhost.json not found. Run deploy.js first.");
+  }
+
+  return JSON.parse(fs.readFileSync(deploymentsPath, "utf8"));
+}
+
+async function getContracts() {
+  const deployments = getDeployments();
+
+  const sampleNFT = await hre.ethers.getContractAt(
+    "SampleNFT",
+    deployments.sampleNFT
+  );
+
+  const marketplace = await hre.ethers.getContractAt(
+    "Marketplace",
+    deployments.marketplace
+  );
+
+  return {
+    sampleNFT,
+    marketplace,
+    deployments,
+  };
+}
+
+async function buildNFTResponse(nftRecord) {
+  const { sampleNFT, marketplace } = await getContracts();
+
+  const tokenId = Number(nftRecord.tokenId);
+
+  let owner = null;
+  let tokenURI = null;
+
+  try {
+    owner = await sampleNFT.ownerOf(tokenId);
+    tokenURI = await sampleNFT.tokenURI(tokenId);
+  } catch (error) {
+    owner = null;
+    tokenURI = null;
+  }
+
+  let listing = null;
+
+  if (nftRecord.listingId !== null && nftRecord.listingId !== undefined) {
+    try {
+      const chainListing = await marketplace.listings(nftRecord.listingId);
+
+      listing = {
+        listingId: Number(nftRecord.listingId),
+        seller: chainListing.seller,
+        nftContract: chainListing.nftContract,
+        tokenId: Number(chainListing.tokenId),
+        priceWei: chainListing.price.toString(),
+        priceEth: hre.ethers.formatEther(chainListing.price),
+        active: chainListing.active,
+      };
+    } catch (error) {
+      listing = null;
+    }
+  }
+
+  return {
+    id: nftRecord.id,
+    contractAddress: nftRecord.contractAddress,
+    tokenId,
+    tokenURI,
+    owner,
+    listing,
+    createdAt: nftRecord.createdAt,
+  };
+}
+
+app.get("/api/health", (req, res) => {
+  res.json({
+    status: "ok",
+    message: "NFT Marketplace server is running",
+  });
+});
+
+app.get("/api/nfts", async (req, res) => {
+  try {
+    const db = readDB();
+
+    const nfts = await Promise.all(
+      db.nfts.map((nftRecord) => buildNFTResponse(nftRecord))
+    );
+
+    res.json(nfts);
+  } catch (error) {
+    res.status(500).json({
+      error: "Failed to load NFTs",
+      details: error.message,
+    });
+  }
+});
+
+app.get("/api/nfts/:id", async (req, res) => {
+  try {
+    const db = readDB();
+
+    const nftRecord = db.nfts.find((nft) => nft.id === req.params.id);
+
+    if (!nftRecord) {
+      return res.status(404).json({
+        error: "NFT not found",
+      });
+    }
+
+    const nft = await buildNFTResponse(nftRecord);
+
+    res.json(nft);
+  } catch (error) {
+    res.status(500).json({
+      error: "Failed to load NFT",
+      details: error.message,
+    });
+  }
+});
+
+app.post("/api/nfts", async (req, res) => {
+  try {
+    const { contractAddress, tokenId } = req.body;
+
+    if (!contractAddress || tokenId === undefined || tokenId === "") {
+      return res.status(400).json({
+        error: "contractAddress and tokenId are required",
+      });
+    }
+
+    const db = readDB();
+
+    const exists = db.nfts.some(
+      (nft) =>
+        nft.contractAddress.toLowerCase() === contractAddress.toLowerCase() &&
+        Number(nft.tokenId) === Number(tokenId)
+    );
+
+    if (exists) {
+      return res.status(409).json({
+        error: "NFT already exists in database",
+      });
+    }
+
+    const newNFT = {
+      id: `${contractAddress.toLowerCase()}-${tokenId}`,
+      contractAddress,
+      tokenId: Number(tokenId),
+      listingId: null,
+      createdAt: new Date().toISOString(),
+    };
+
+    db.nfts.push(newNFT);
+    writeDB(db);
+
+    res.status(201).json(newNFT);
+  } catch (error) {
+    res.status(500).json({
+      error: "Failed to submit NFT",
+      details: error.message,
+    });
+  }
+});
+
+app.listen(PORT, () => {
+  console.log(`Server running on http://localhost:${PORT}`);
+});

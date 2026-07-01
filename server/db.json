@@ -1,0 +1,25 @@
+{
+  "nfts": [
+    {
+      "id": "0x5fbdb2315678afecb367f032d93f642f64180aa3-0",
+      "contractAddress": "0x5FbDB2315678afecb367f032d93F642f64180aa3",
+      "tokenId": 0,
+      "listingId": 0,
+      "createdAt": "2026-07-01T12:55:15.457Z"
+    },
+    {
+      "id": "0x5fbdb2315678afecb367f032d93f642f64180aa3-1",
+      "contractAddress": "0x5FbDB2315678afecb367f032d93F642f64180aa3",
+      "tokenId": 1,
+      "listingId": null,
+      "createdAt": "2026-07-01T12:55:15.556Z"
+    },
+    {
+      "id": "0x5fbdb2315678afecb367f032d93f642f64180aa3-2",
+      "contractAddress": "0x5FbDB2315678afecb367f032d93F642f64180aa3",
+      "tokenId": 2,
+      "listingId": null,
+      "createdAt": "2026-07-01T12:55:15.633Z"
+    }
+  ]
+}
