@@ -37,14 +37,18 @@ function getDeployments() {
 async function getContracts() {
   const deployments = getDeployments();
 
+  const provider = new hre.ethers.JsonRpcProvider("http://127.0.0.1:8545");
+
   const sampleNFT = await hre.ethers.getContractAt(
     "SampleNFT",
-    deployments.sampleNFT
+    deployments.sampleNFT,
+    provider
   );
 
   const marketplace = await hre.ethers.getContractAt(
     "Marketplace",
-    deployments.marketplace
+    deployments.marketplace,
+    provider
   );
 
   return {
@@ -62,10 +66,11 @@ async function buildNFTResponse(nftRecord) {
   let owner = null;
   let tokenURI = null;
 
-  try {
+    try {
     owner = await sampleNFT.ownerOf(tokenId);
     tokenURI = await sampleNFT.tokenURI(tokenId);
   } catch (error) {
+    console.error(`Failed to read NFT tokenId ${tokenId}:`, error.message);
     owner = null;
     tokenURI = null;
   }
@@ -85,7 +90,8 @@ async function buildNFTResponse(nftRecord) {
         priceEth: hre.ethers.formatEther(chainListing.price),
         active: chainListing.active,
       };
-    } catch (error) {
+    }catch (error) {
+      console.error(`Failed to read listing ${nftRecord.listingId}:`, error.message);
       listing = null;
     }
   }
