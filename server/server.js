@@ -65,10 +65,29 @@ async function buildNFTResponse(nftRecord) {
 
   let owner = null;
   let tokenURI = null;
+  let metadata = null;
 
-    try {
+  try {
     owner = await sampleNFT.ownerOf(tokenId);
     tokenURI = await sampleNFT.tokenURI(tokenId);
+
+    if (tokenURI) {
+      try {
+        const metadataResponse = await fetch(tokenURI);
+
+        if (!metadataResponse.ok) {
+          throw new Error(`Metadata request failed: ${metadataResponse.status}`);
+        }
+
+        metadata = await metadataResponse.json();
+      } catch (error) {
+        console.error(
+          `Failed to fetch metadata for tokenId ${tokenId}:`,
+          error.message
+        );
+        metadata = null;
+      }
+    }
   } catch (error) {
     console.error(`Failed to read NFT tokenId ${tokenId}:`, error.message);
     owner = null;
@@ -90,8 +109,11 @@ async function buildNFTResponse(nftRecord) {
         priceEth: hre.ethers.formatEther(chainListing.price),
         active: chainListing.active,
       };
-    }catch (error) {
-      console.error(`Failed to read listing ${nftRecord.listingId}:`, error.message);
+    } catch (error) {
+      console.error(
+        `Failed to read listing ${nftRecord.listingId}:`,
+        error.message
+      );
       listing = null;
     }
   }
@@ -101,6 +123,9 @@ async function buildNFTResponse(nftRecord) {
     contractAddress: nftRecord.contractAddress,
     tokenId,
     tokenURI,
+    name: metadata?.name || `NFT #${tokenId}`,
+    description: metadata?.description || "",
+    image: metadata?.image || null,
     owner,
     listing,
     createdAt: nftRecord.createdAt,

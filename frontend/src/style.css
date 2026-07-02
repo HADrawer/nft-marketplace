@@ -311,3 +311,21 @@ input:focus {
     flex-direction: column;
   }
 }
+.nft-image-placeholder {
+  height: 190px;
+  display: grid;
+  place-items: center;
+  color: #b8c0d9;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.price-text {
+  margin-top: 10px;
+  color: #8ea2ff;
+  font-weight: 800;
+}
+
+.not-listed {
+  margin-top: 10px;
+  color: #b8c0d9;
+}

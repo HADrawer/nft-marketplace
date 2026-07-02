@@ -1,8 +1,32 @@
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import NFTCard from "../components/NFTCard";
 
 function Explore() {
-  const nfts = [];
+  const [nfts, setNfts] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    async function loadNFTs() {
+      try {
+        const response = await fetch("http://localhost:8080/api/nfts");
+
+        if (!response.ok) {
+          throw new Error("Failed to load NFTs");
+        }
+
+        const data = await response.json();
+        setNfts(data);
+      } catch (err) {
+        setError(err.message);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    loadNFTs();
+  }, []);
 
   return (
     <section>
@@ -10,10 +34,7 @@ function Explore() {
         <div>
           <p className="eyebrow">Explore</p>
           <h1>All NFTs</h1>
-          <p>
-            NFTs added to the platform will appear here after connecting the
-            frontend to the real system.
-          </p>
+          <p>Browse NFTs submitted to the marketplace.</p>
         </div>
 
         <Link to="/submit" className="primary-btn">
@@ -21,24 +42,32 @@ function Explore() {
         </Link>
       </div>
 
-      {nfts.length === 0 ? (
-        <div className="empty-state">
-          <h2>No NFTs loaded yet</h2>
-          <p>
-            The interface is ready. Next, we will connect it to the smart
-            contracts and the platform database.
-          </p>
-
-          <div className="nft-grid">
-            <NFTCard />
-            <NFTCard />
-            <NFTCard />
-          </div>
+      {loading && (
+        <div className="nft-grid">
+          <NFTCard />
+          <NFTCard />
+          <NFTCard />
         </div>
-      ) : (
+      )}
+
+      {!loading && error && (
+        <div className="empty-state">
+          <h2>Could not load NFTs</h2>
+          <p>{error}</p>
+        </div>
+      )}
+
+      {!loading && !error && nfts.length === 0 && (
+        <div className="empty-state">
+          <h2>No NFTs found</h2>
+          <p>No NFTs have been submitted to the platform yet.</p>
+        </div>
+      )}
+
+      {!loading && !error && nfts.length > 0 && (
         <div className="nft-grid">
           {nfts.map((nft) => (
-            <NFTCard key={`${nft.contractAddress}-${nft.tokenId}`} nft={nft} />
+            <NFTCard key={nft.id} nft={nft} />
           ))}
         </div>
       )}
