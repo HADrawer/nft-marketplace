@@ -5,7 +5,13 @@ const path = require("path");
 async function main() {
   const [deployer] = await hre.ethers.getSigners();
 
-  const deploymentsPath = path.join(__dirname, "..", "deployments", "localhost.json");
+  const deploymentsPath = path.join(
+    __dirname,
+    "..",
+    "deployments",
+    "localhost.json"
+  );
+
   const dbPath = path.join(__dirname, "..", "server", "db.json");
 
   if (!fs.existsSync(deploymentsPath)) {
@@ -14,8 +20,15 @@ async function main() {
 
   const deployments = JSON.parse(fs.readFileSync(deploymentsPath, "utf8"));
 
-  const sampleNFT = await hre.ethers.getContractAt("SampleNFT", deployments.sampleNFT);
-  const marketplace = await hre.ethers.getContractAt("Marketplace", deployments.marketplace);
+  const sampleNFT = await hre.ethers.getContractAt(
+    "SampleNFT",
+    deployments.sampleNFT
+  );
+
+  const marketplace = await hre.ethers.getContractAt(
+    "Marketplace",
+    deployments.marketplace
+  );
 
   console.log("Using SampleNFT:", deployments.sampleNFT);
   console.log("Using Marketplace:", deployments.marketplace);
@@ -51,7 +64,11 @@ async function main() {
 
   console.log("Approving Marketplace to transfer tokenId:", tokenIdForSale);
 
-  const approveTx = await sampleNFT.approve(deployments.marketplace, tokenIdForSale);
+  const approveTx = await sampleNFT.approve(
+    deployments.marketplace,
+    tokenIdForSale
+  );
+
   await approveTx.wait();
 
   const listingId = Number(await marketplace.nextListingId());
@@ -68,11 +85,16 @@ async function main() {
 
   mintedNFTs[0].listingId = listingId;
 
+  // Important:
+  // Only add two NFTs to the website database.
+  // The third NFT remains minted on-chain but not submitted to the platform.
+  const nftsForDatabase = [mintedNFTs[0], mintedNFTs[1]];
+
   fs.writeFileSync(
     dbPath,
     JSON.stringify(
       {
-        nfts: mintedNFTs,
+        nfts: nftsForDatabase,
       },
       null,
       2
@@ -80,7 +102,11 @@ async function main() {
   );
 
   console.log(`NFT tokenId ${tokenIdForSale} listed for 1 ETH`);
-  console.log("NFTs saved to server/db.json");
+  console.log("Only tokenId 0 and tokenId 1 saved to server/db.json");
+  console.log("tokenId 2 is minted but left for Submit NFT testing");
+  console.log("Submit testing data:");
+  console.log("Contract Address:", deployments.sampleNFT);
+  console.log("Token ID:", mintedNFTs[2].tokenId);
 }
 
 main().catch((error) => {

@@ -12,7 +12,18 @@ app.use(express.json());
 app.use(express.static(path.join(__dirname, "public")));
 
 const dbPath = path.join(__dirname, "db.json");
-const deploymentsPath = path.join(__dirname, "..", "deployments", "localhost.json");
+const deploymentsPath = path.join(
+  __dirname,
+  "..",
+  "deployments",
+  "localhost.json"
+);
+
+const erc721Abi = [
+  "function ownerOf(uint256 tokenId) view returns (address)",
+  "function tokenURI(uint256 tokenId) view returns (string)",
+  "event Transfer(address indexed from, address indexed to, uint256 indexed tokenId)",
+];
 
 function readDB() {
   if (!fs.existsSync(dbPath)) {
@@ -52,14 +63,77 @@ async function getContracts() {
   );
 
   return {
+    provider,
     sampleNFT,
     marketplace,
     deployments,
   };
 }
 
+async function getTransferHistory(nftRecord) {
+  const { provider } = await getContracts();
+
+  const nftContract = new hre.ethers.Contract(
+    nftRecord.contractAddress,
+    erc721Abi,
+    provider
+  );
+
+  const tokenId = Number(nftRecord.tokenId);
+
+  const filter = nftContract.filters.Transfer(null, null, tokenId);
+
+  const events = await nftContract.queryFilter(filter, 0, "latest");
+
+  const history = await Promise.all(
+    events.map(async (event) => {
+      const block = await provider.getBlock(event.blockNumber);
+
+      return {
+        from: event.args.from,
+        to: event.args.to,
+        tokenId: Number(event.args.tokenId),
+        transactionHash: event.transactionHash,
+        blockNumber: event.blockNumber,
+        timestamp: block ? new Date(block.timestamp * 1000).toISOString() : null,
+      };
+    })
+  );
+
+  return history.reverse();
+}
+
+async function findActiveListing(marketplace, nftContractAddress, tokenId) {
+  const nextListingId = await marketplace.nextListingId();
+
+  for (let i = Number(nextListingId) - 1; i >= 0; i--) {
+    const chainListing = await marketplace.listings(i);
+
+    const sameContract =
+      chainListing.nftContract.toLowerCase() ===
+      nftContractAddress.toLowerCase();
+
+    const sameToken =
+      chainListing.tokenId.toString() === tokenId.toString();
+
+    if (sameContract && sameToken && chainListing.active) {
+      return {
+        listingId: i,
+        seller: chainListing.seller,
+        nftContract: chainListing.nftContract,
+        tokenId: Number(chainListing.tokenId),
+        priceWei: chainListing.price.toString(),
+        priceEth: hre.ethers.formatEther(chainListing.price),
+        active: chainListing.active,
+      };
+    }
+  }
+
+  return null;
+}
+
 async function buildNFTResponse(nftRecord) {
-  const { sampleNFT, marketplace } = await getContracts();
+  const { sampleNFT, marketplace, deployments } = await getContracts();
 
   const tokenId = Number(nftRecord.tokenId);
 
@@ -96,31 +170,24 @@ async function buildNFTResponse(nftRecord) {
 
   let listing = null;
 
-  if (nftRecord.listingId !== null && nftRecord.listingId !== undefined) {
-    try {
-      const chainListing = await marketplace.listings(nftRecord.listingId);
-
-      listing = {
-        listingId: Number(nftRecord.listingId),
-        seller: chainListing.seller,
-        nftContract: chainListing.nftContract,
-        tokenId: Number(chainListing.tokenId),
-        priceWei: chainListing.price.toString(),
-        priceEth: hre.ethers.formatEther(chainListing.price),
-        active: chainListing.active,
-      };
-    } catch (error) {
-      console.error(
-        `Failed to read listing ${nftRecord.listingId}:`,
-        error.message
-      );
-      listing = null;
-    }
+  try {
+    listing = await findActiveListing(
+      marketplace,
+      nftRecord.contractAddress,
+      tokenId
+    );
+  } catch (error) {
+    console.error(
+      `Failed to find active listing for tokenId ${tokenId}:`,
+      error.message
+    );
+    listing = null;
   }
 
   return {
     id: nftRecord.id,
     contractAddress: nftRecord.contractAddress,
+    marketplaceAddress: deployments.marketplace,
     tokenId,
     tokenURI,
     name: metadata?.name || `NFT #${tokenId}`,
@@ -174,6 +241,29 @@ app.get("/api/nfts/:id", async (req, res) => {
   } catch (error) {
     res.status(500).json({
       error: "Failed to load NFT",
+      details: error.message,
+    });
+  }
+});
+
+app.get("/api/nfts/:id/transfers", async (req, res) => {
+  try {
+    const db = readDB();
+
+    const nftRecord = db.nfts.find((nft) => nft.id === req.params.id);
+
+    if (!nftRecord) {
+      return res.status(404).json({
+        error: "NFT not found",
+      });
+    }
+
+    const history = await getTransferHistory(nftRecord);
+
+    res.json(history);
+  } catch (error) {
+    res.status(500).json({
+      error: "Failed to load transfer history",
       details: error.message,
     });
   }

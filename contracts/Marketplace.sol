@@ -33,6 +33,13 @@ contract Marketplace {
         uint256 price
     );
 
+    event ListingCancelled(
+        uint256 listingId,
+        address seller,
+        address nftContract,
+        uint256 tokenId
+    );
+
     function listNFT(address nftContract, uint256 tokenId, uint256 price) external {
         require(price > 0, "Price must be greater than zero");
 
@@ -56,6 +63,22 @@ contract Marketplace {
         emit NFTListed(nextListingId, msg.sender, nftContract, tokenId, price);
 
         nextListingId++;
+    }
+
+    function cancelListing(uint256 listingId) external {
+        Listing storage listing = listings[listingId];
+
+        require(listing.active, "Listing is not active");
+        require(listing.seller == msg.sender, "Only seller can cancel listing");
+
+        listing.active = false;
+
+        emit ListingCancelled(
+            listingId,
+            msg.sender,
+            listing.nftContract,
+            listing.tokenId
+        );
     }
 
     function buyNFT(uint256 listingId) external payable {
