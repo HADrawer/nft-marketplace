@@ -1,15 +1,21 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import NFTCard from "../components/NFTCard";
 
+const PAGE_SIZE = 6;
+
 function Explore() {
   const [nfts, setNfts] = useState([]);
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
   useEffect(() => {
     async function loadNFTs() {
       try {
+        setLoading(true);
+        setError("");
+
         const response = await fetch("http://localhost:8080/api/nfts");
 
         if (!response.ok) {
@@ -17,7 +23,9 @@ function Explore() {
         }
 
         const data = await response.json();
+
         setNfts(data);
+        setVisibleCount(PAGE_SIZE);
       } catch (err) {
         setError(err.message);
       } finally {
@@ -28,8 +36,18 @@ function Explore() {
     loadNFTs();
   }, []);
 
+  const visibleNfts = useMemo(() => {
+    return nfts.slice(0, visibleCount);
+  }, [nfts, visibleCount]);
+
+  const hasMore = visibleCount < nfts.length;
+
+  function handleLoadMore() {
+    setVisibleCount((currentCount) => currentCount + PAGE_SIZE);
+  }
+
   return (
-    <section>
+    <section className="page-container">
       <div className="page-header">
         <div>
           <p className="eyebrow">Explore</p>
@@ -65,11 +83,21 @@ function Explore() {
       )}
 
       {!loading && !error && nfts.length > 0 && (
-        <div className="nft-grid">
-          {nfts.map((nft) => (
-            <NFTCard key={nft.id} nft={nft} />
-          ))}
-        </div>
+        <>
+          <div className="nft-grid">
+            {visibleNfts.map((nft) => (
+              <NFTCard key={nft.id} nft={nft} />
+            ))}
+          </div>
+
+          {hasMore && (
+            <div className="details-actions">
+              <button className="secondary-btn" onClick={handleLoadMore}>
+                Load More
+              </button>
+            </div>
+          )}
+        </>
       )}
     </section>
   );

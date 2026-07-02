@@ -42,10 +42,7 @@ function Portfolio() {
     }
 
     const filtered = nfts.filter((nft) => {
-      return (
-        nft.owner &&
-        nft.owner.toLowerCase() === account.toLowerCase()
-      );
+      return nft.owner && nft.owner.toLowerCase() === account.toLowerCase();
     });
 
     setOwnedNfts(filtered);
@@ -53,42 +50,61 @@ function Portfolio() {
 
   if (!account) {
     return (
-      <div className="page">
-        <h1>My Portfolio</h1>
-        <p>Connect your wallet to view your NFTs.</p>
-        <button onClick={connectWallet}>Connect Wallet</button>
-      </div>
+      <section className="page-container">
+        <div className="empty-state">
+          <h1>My Portfolio</h1>
+          <p>Connect your wallet to view NFTs owned by your account.</p>
+
+          <button className="primary-btn" onClick={connectWallet}>
+            Connect Wallet
+          </button>
+        </div>
+      </section>
     );
   }
 
   if (loading) {
     return (
-      <div className="page">
-        <h1>My Portfolio</h1>
-        <p>Loading your NFTs...</p>
-      </div>
+      <section className="page-container">
+        <div className="page-header">
+          <div>
+            <p className="eyebrow">Wallet Collection</p>
+            <h1>My Portfolio</h1>
+            <p>Loading your NFTs...</p>
+          </div>
+        </div>
+      </section>
     );
   }
 
   if (error) {
     return (
-      <div className="page">
-        <h1>My Portfolio</h1>
-        <p>{error}</p>
-      </div>
+      <section className="page-container">
+        <div className="empty-state">
+          <h1>My Portfolio</h1>
+          <p>{error}</p>
+        </div>
+      </section>
     );
   }
 
   return (
-    <div className="page">
-      <h1>My Portfolio</h1>
-
-      <p>
-        Connected wallet: {account.slice(0, 6)}...{account.slice(-4)}
-      </p>
+    <section className="page-container">
+      <div className="page-header">
+        <div>
+          <p className="eyebrow">Wallet Collection</p>
+          <h1>My Portfolio</h1>
+          <p>
+            Connected wallet: {account.slice(0, 6)}...{account.slice(-4)}
+          </p>
+        </div>
+      </div>
 
       {ownedNfts.length === 0 ? (
-        <p>You do not own any NFTs yet.</p>
+        <div className="empty-state">
+          <h2>No NFTs Found</h2>
+          <p>You do not own any NFTs submitted to this platform yet.</p>
+        </div>
       ) : (
         <div className="nft-grid">
           {ownedNfts.map((nft) => (
@@ -96,7 +112,7 @@ function Portfolio() {
           ))}
         </div>
       )}
-    </div>
+    </section>
   );
 }
 

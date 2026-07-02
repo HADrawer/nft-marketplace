@@ -1,12 +1,10 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ethers } from "ethers";
-import { useWallet } from "../context/WalletContext";
 import { nftAbi } from "../contracts/nftAbi";
 
 function SubmitNFT() {
   const navigate = useNavigate();
-  const { signer, account, connectWallet } = useWallet();
 
   const [contractAddress, setContractAddress] = useState("");
   const [tokenId, setTokenId] = useState("");
@@ -15,18 +13,16 @@ function SubmitNFT() {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
 
-  async function getCurrentSigner() {
-    if (signer) {
-      return signer;
-    }
+  async function validateNFTExists() {
+    const provider = new ethers.JsonRpcProvider("http://127.0.0.1:8545");
 
-    const connectedSigner = await connectWallet();
+    const nftContract = new ethers.Contract(
+      contractAddress,
+      nftAbi,
+      provider
+    );
 
-    if (!connectedSigner) {
-      throw new Error("Please connect your wallet first.");
-    }
-
-    return connectedSigner;
+    await nftContract.ownerOf(tokenId);
   }
 
   async function handleSubmit(event) {
@@ -46,28 +42,20 @@ function SubmitNFT() {
         return;
       }
 
-      if (Number(tokenId) < 0 || Number.isNaN(Number(tokenId))) {
+      const numericTokenId = Number(tokenId);
+
+      if (
+        numericTokenId < 0 ||
+        Number.isNaN(numericTokenId) ||
+        !Number.isInteger(numericTokenId)
+      ) {
         setError("Please enter a valid Token ID.");
         return;
       }
 
       setSubmitting(true);
 
-      const currentSigner = await getCurrentSigner();
-      const currentAccount = await currentSigner.getAddress();
-
-      const nftContract = new ethers.Contract(
-        contractAddress,
-        nftAbi,
-        currentSigner
-      );
-
-      const owner = await nftContract.ownerOf(tokenId);
-
-      if (owner.toLowerCase() !== currentAccount.toLowerCase()) {
-        setError("You can only submit NFTs that you own.");
-        return;
-      }
+      await validateNFTExists();
 
       const response = await fetch("http://localhost:8080/api/nfts", {
         method: "POST",
@@ -76,7 +64,7 @@ function SubmitNFT() {
         },
         body: JSON.stringify({
           contractAddress,
-          tokenId: Number(tokenId),
+          tokenId: numericTokenId,
         }),
       });
 
@@ -87,7 +75,6 @@ function SubmitNFT() {
       }
 
       setMessage("NFT submitted successfully.");
-
       setContractAddress("");
       setTokenId("");
 
@@ -95,8 +82,8 @@ function SubmitNFT() {
     } catch (err) {
       console.error("Submit NFT error:", err);
 
-      if (err.code === "ACTION_REJECTED") {
-        setError("Transaction was rejected in MetaMask.");
+      if (err.message?.includes("ERC721NonexistentToken")) {
+        setError("This Token ID does not exist in the selected NFT contract.");
       } else {
         setError(err.reason || err.message || "Failed to submit NFT.");
       }
@@ -112,28 +99,13 @@ function SubmitNFT() {
           <p className="eyebrow">Submit NFT</p>
           <h1>Add NFT to Marketplace</h1>
           <p>
-            Submit an NFT you own so it can appear in Explore and your
-            portfolio.
+            Submit an existing ERC721 NFT by entering its contract address and
+            token ID. It will appear in Explore after being added.
           </p>
         </div>
       </div>
 
       <form className="form-card" onSubmit={handleSubmit}>
-        {!account && (
-          <div className="empty-state">
-            <h2>Wallet Required</h2>
-            <p>Connect your wallet before submitting an NFT.</p>
-
-            <button
-              type="button"
-              className="primary-btn"
-              onClick={connectWallet}
-            >
-              Connect Wallet
-            </button>
-          </div>
-        )}
-
         <label>
           NFT Contract Address
           <input
@@ -149,7 +121,7 @@ function SubmitNFT() {
           <input
             type="number"
             min="0"
-            placeholder="Example: 1"
+            placeholder="Example: 2"
             value={tokenId}
             onChange={(event) => setTokenId(event.target.value)}
           />
